@@ -40,6 +40,9 @@
     "Limit guest access to an app whitelist" : "Gastzugriff auf eine App-Whitelist beschränken",
     "Reset whitelist" : "Whitelist zurücksetzen",
     "Add guest: {email}" : "Gast hinzufügen: {email}",
-    "Add Guest User: {email}" : "Gast hinzufügen: {email}"
+    "Add Guest User: {email}" : "Gast hinzufügen: {email}",
+    "Add multiple users and guest users" : "Mehrere Benutzer und Gäste hinzufügen",
+    "No user logged in." : "Kein Benutzer angemeldet.",
+    "App whitelist for guest access" : "Erlaubte Apps für Gäste"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }
