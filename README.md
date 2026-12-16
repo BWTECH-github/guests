@@ -114,6 +114,7 @@ Eigene occ-Befehle bringt die App nicht mit.
 | Ein bereits aktivierter Gast bekommt bei weiteren Freigaben keine E-Mail | Die Einladung geht nur an Konten, deren Aktivierungstoken noch offen ist; beim Setzen des Passworts wird er gelöscht | Kein Fehler. Der Gast findet die Freigabe nach der Anmeldung in seiner Dateiliste |
 | Aktivierungslink meldet „Der Token ist ungültig" | Der Token wurde bereits eingelöst oder der Link ist unvollständig | Der Gast meldet sich mit E-Mail-Adresse und dem bereits gesetzten Passwort an |
 | Gastkonten sind in der Benutzerverwaltung nicht auffindbar | Es wurde nicht nach der virtuellen Gruppe gefiltert | Nach der Gruppe aus `group` filtern (Vorgabe `guest_app`) |
+| Einladungslink führt zur SSO-Anmeldeseite statt zur Passwortvergabe | Die Einladung entstand unter einem zweiten, per SSO geschützten Einstieg (z. B. `/oc-shib`), und `overwrite.cli.url` fehlt oder zeigt selbst auf diesen Einstieg | `overwrite.cli.url` auf die Adresse der Instanz ohne SSO-Einstieg setzen; die Links in Gast-Mails nehmen dann deren Pfad. Bis dahin die Einladung über den normalen Einstieg verschicken |
 
 ## Herkunft
 

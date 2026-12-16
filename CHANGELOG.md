@@ -7,6 +7,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.10] - 2026-12-16
+
+### Behoben
+
+- Links in Gast-Mails (Passwortvergabe, Datei) zeigen auf den Webroot der Instanz aus `overwrite.cli.url`, auch wenn die Einladung unter einem zweiten Einstieg wie dem SSO-Pfad `/oc-shib` entstand. Gäste ohne Konto beim Identitätsanbieter landeten dort auf dessen Anmeldeseite statt bei der Passwortvergabe.
+
 ## [1.0.9] - 2026-11-25
 
 ### Behoben

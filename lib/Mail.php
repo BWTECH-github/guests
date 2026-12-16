@@ -105,7 +105,7 @@ class Mail {
 		}
 		$senderDisplayName = $currentUser->getDisplayName();
 
-		$registerLink = $this->urlGenerator->linkToRouteAbsolute(
+		$registerLink = $this->guestLink(
 			'guests.register.showPasswordForm',
 			['email' => $shareWithEmail, 'token' => $token]
 		);
@@ -126,7 +126,7 @@ class Mail {
 			}
 		}
 
-		$link = $this->urlGenerator->linkToRouteAbsolute(
+		$link = $this->guestLink(
 			'files.viewcontroller.showFile',
 			['fileId' => $share->getNode()->getId()]
 		);
@@ -188,7 +188,7 @@ class Mail {
 		}
 		$senderDisplayName = $currentUser->getDisplayName();
 
-		$registerLink = $this->urlGenerator->linkToRouteAbsolute(
+		$registerLink = $this->guestLink(
 			'guests.register.showPasswordForm',
 			['email' => $shareWithEmail, 'token' => $token]
 		);
@@ -308,6 +308,47 @@ class Mail {
 		$plainTextMail = $plainText->fetchPage();
 
 		return [$htmlMail, $plainTextMail];
+	}
+
+	/**
+	 * Absolute Adresse für einen Link in einer Gast-Mail, siehe instanceLink().
+	 *
+	 * @param array<string, mixed> $parameters
+	 */
+	private function guestLink(string $route, array $parameters): string {
+		$link = $this->urlGenerator->linkToRouteAbsolute($route, $parameters);
+		$cliUrl = $this->config === null ? '' : (string)$this->config->getSystemValue('overwrite.cli.url', '');
+		return self::instanceLink($link, $this->urlGenerator->getAbsoluteURL('/'), $cliUrl);
+	}
+
+	/**
+	 * Links in Gast-Mails zeigen auf den Webroot der Instanz (overwrite.cli.url), auch wenn der
+	 * Einladende unter einem anderen Webroot arbeitet – etwa unter dem SSO-Einstieg „/oc-shib“
+	 * einer Shibboleth-Anmeldung. Diesen Einstieg schützt der Webserver mit einer SSO-Sitzung;
+	 * Gäste haben kein Konto beim Identitätsanbieter und kämen dort nur bis zu dessen
+	 * Anmeldeseite statt zur Passwortvergabe. Schema und Host der Anfrage bleiben; ohne
+	 * (gültige) overwrite.cli.url oder bei gleichem Webroot bleibt der Link, wie er ist.
+	 *
+	 * @param string $link absolute Adresse, wie linkToRouteAbsolute() sie liefert
+	 * @param string $requestBase getAbsoluteURL('/'): Schema, Host und Webroot der Anfrage
+	 * @param string $cliUrl Wert von overwrite.cli.url
+	 */
+	public static function instanceLink(string $link, string $requestBase, string $cliUrl): string {
+		$cli = \parse_url($cliUrl);
+		if ($cliUrl === '' || !\is_array($cli) || empty($cli['host'])) {
+			return $link;
+		}
+		$instanceRoot = \rtrim($cli['path'] ?? '', '/');
+		$requestRoot = \rtrim((string)\parse_url($requestBase, PHP_URL_PATH), '/');
+		if ($requestRoot === $instanceRoot) {
+			return $link;
+		}
+		$prefix = \rtrim($requestBase, '/');
+		if (!\str_starts_with($link, $prefix . '/')) {
+			return $link;
+		}
+		$origin = \substr($prefix, 0, \strlen($prefix) - \strlen($requestRoot));
+		return $origin . $instanceRoot . \substr($link, \strlen($prefix));
 	}
 
 	/**
