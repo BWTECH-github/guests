@@ -95,7 +95,7 @@ jobs:
           php occ app:enable guests
           echo "guests: $(php occ config:app:get guests installed_version)"
 
-      # Wie eine Aktualisierung von Hand: Dateien tauschen, dann occ upgrade.
+      # Wie eine Aktualisierung von Hand: Dateien tauschen.
       - name: Update to the backport 0.13.1.1
         if: matrix.variante == 'backport'
         working-directory: ${{ runner.temp }}/owncloud
@@ -104,7 +104,10 @@ jobs:
           rm -rf apps/guests
           mkdir apps/guests
           for d in appinfo js l10n lib templates; do cp -R "$GITHUB_WORKSPACE/app/$d" apps/guests/; done
-          php occ upgrade --no-interaction
+          # Patch-Sprung (0.13.1 → 0.13.1.1): Der Server schreibt installed_version beim
+          # nächsten Aufruf still nach (OC_App::shouldUpgrade verlangt erst ab einem
+          # Minor-Sprung ein Upgrade). occ upgrade meldet hier „already latest version“.
+          php occ status
           stand="$(php occ config:app:get guests installed_version)"
           echo "guests: $stand"
           [ "$stand" = "0.13.1.1" ]
