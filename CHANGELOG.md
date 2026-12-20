@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 
+## [0.13.1.1] - 2026-12-20
+
+Backport by BW-Tech GmbH for server 10.16 with PHP 7.4, based on the official 0.13.1.
+
+### Fixed
+
+- Links in guest mails (set password, open file) use the web root of `overwrite.cli.url`
+  when the inviting user works under another web root, e.g. an SSO entry such as `/oc-shib`.
+  Scheme and host of the request stay. Without `overwrite.cli.url`, or with the same web root,
+  nothing changes.
+
+
 ## [0.13.1] - 2026-07-22
 
 ### Fixed
