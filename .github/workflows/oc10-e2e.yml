@@ -80,7 +80,7 @@ jobs:
           php occ config:system:set mail_smtpport --value 2525 --type integer
           php occ config:system:set mail_from_address --value cloud
           php occ config:system:set mail_domain --value example.org
-          php occ user:setting admin settings email admin@example.org
+          php occ user:setting admin settings email --value admin@example.org
           php occ status
 
       - name: Install the official guests 0.13.1
