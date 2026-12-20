@@ -16,6 +16,7 @@ import argparse
 import base64
 import email
 import email.policy
+import html
 import http.cookiejar
 import json
 import os
@@ -65,13 +66,14 @@ def formular(werte: dict) -> bytes:
 FORM = {'Content-Type': 'application/x-www-form-urlencoded'}
 
 
-def versteckte_felder(seite: bytes) -> dict:
+def formularfelder(seite: bytes) -> dict:
+    """Alle vorbelegten Felder des Formulars wie ein Browser (E-Mail ist ein Textfeld, Token versteckt)."""
     felder = {}
     for tag in re.findall(rb'<input[^>]*>', seite or b''):
         name = re.search(rb'name="([^"]+)"', tag)
         wert = re.search(rb'value="([^"]*)"', tag)
-        if name and b'type="hidden"' in tag:
-            felder[name.group(1).decode()] = (wert.group(1).decode() if wert else '')
+        if name and b'type="password"' not in tag:
+            felder[name.group(1).decode()] = html.unescape(wert.group(1).decode()) if wert else ''
     return felder
 
 
@@ -139,9 +141,14 @@ def main() -> None:
         g = Sitzung(basis)
         code, seite, _ = g.abruf(passwort_link)
         pruefe(code == 200, f'Passwortseite ohne Anmeldung erreichbar ({code})')
-        felder = versteckte_felder(seite)
+        felder = formularfelder(seite)
+        pruefe(felder.get('email') == GAST and bool(felder.get('token')), 'Formular mit E-Mail und Token vorbelegt')
         felder.update({'password': GAST_PW})
-        code, _, kopf = g.abruf('/index.php/apps/guests/register', 'POST', formular(felder), FORM)
+        # Wie der Browser: an die Adresse im Formular senden (action)
+        aktion = re.search(rb'<form[^>]*action="([^"]+)"', seite or b'')
+        ziel_url = html.unescape(aktion.group(1).decode()) if aktion else '/index.php/apps/guests/register'
+        pruefe(SSO not in ziel_url, f'Formular sendet an den normalen Einstieg ({ziel_url})')
+        code, _, kopf = g.abruf(ziel_url, 'POST', formular(felder), FORM)
         pruefe(code in (302, 303), f'Passwort gesetzt ({code} → {kopf.get("Location", "")})')
 
         # 6. Gast meldet sich am normalen Einstieg an
