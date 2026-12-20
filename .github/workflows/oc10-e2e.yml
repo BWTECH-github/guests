@@ -1,0 +1,140 @@
+name: Server 10.16 E2E (oc10)
+
+# Prüft den Backport 0.13.1.1 dort, wo er laufen soll: Server 10.16.1 mit
+# PHP 7.4. Der Einladende arbeitet unter dem zweiten Einstieg
+# /oc-shib; geprüft werden die Links der Einladungsmail, die Passwortvergabe
+# ohne SSO, die Anmeldung des Gastes und die Freigabe.
+#
+# Gegenprobe: dieselbe Installation mit dem unveränderten 0.13.1 aus dem
+# offiziellen Release. Dort muss der Link /oc-shib enthalten – sonst bildet der
+# Test den Fehler gar nicht nach.
+
+on:
+  push:
+    branches: [oc10]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: ${{ matrix.variante }} on server 10.16.1 / PHP 7.4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variante: [upstream, backport]
+    env:
+      OC_VERSION: "10.16.1"
+      UPSTREAM_SHA256: cb17a0821f0611a6a45809f6a90161304bc1cda32c20e500c7d7b239314ecdfa
+      ADMIN_PASS: "CiOc10!2026"
+      BASE: http://127.0.0.1:8099
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: app
+
+      - name: Setup PHP 7.4
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: "7.4"
+          extensions: ctype, curl, dom, gd, iconv, intl, json, mbstring, openssl, posix, simplexml, xmlreader, xmlwriter, zip, zlib, pdo_sqlite, sqlite3
+          tools: phpunit:9.6
+          coverage: none
+
+      - name: Lint and unit test under PHP 7.4
+        working-directory: app
+        run: |
+          set -euo pipefail
+          find appinfo lib templates tests/unit -name '*.php' -print0 \
+            | xargs -0 -n1 php -d error_reporting=-1 -d display_errors=stderr -l > /dev/null
+          # instanceLink() ist statisch: Die Klasse genügt, der Kern wird nicht gebraucht.
+          printf '<?php\nrequire "%s/lib/Mail.php";\n' "$PWD" > "$RUNNER_TEMP/bootstrap.php"
+          phpunit --no-configuration --bootstrap "$RUNNER_TEMP/bootstrap.php" tests/unit/MailLinkTest.php
+
+      - name: Fetch server ${{ env.OC_VERSION }} (SHA-256 checked)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://download.owncloud.com/server/stable/owncloud-$OC_VERSION.tar.bz2"
+          soll="$(curl -fsSL "https://download.owncloud.com/server/stable/owncloud-$OC_VERSION.tar.bz2.sha256" | awk '{print $1}')"
+          echo "$soll  owncloud-$OC_VERSION.tar.bz2" | sha256sum -c -
+          tar -xjf "owncloud-$OC_VERSION.tar.bz2"
+          echo "mitgelieferte Apps: $(ls owncloud/apps | tr '\n' ' ')"
+
+      - name: Install the server with SQLite
+        working-directory: ${{ runner.temp }}/owncloud
+        run: |
+          set -euo pipefail
+          php occ maintenance:install --database sqlite --admin-user admin \
+            --admin-pass "$ADMIN_PASS" --data-dir "$RUNNER_TEMP/data"
+          # Der zweite Einstieg ist unten ein Verweis auf das eigene Verzeichnis;
+          # die Integritätsprüfung soll darüber nicht stolpern.
+          php occ config:system:set integrity.check.disabled --value true --type boolean
+          php occ config:system:set overwrite.cli.url --value "$BASE"
+          php occ config:system:set mail_smtpmode --value smtp
+          php occ config:system:set mail_smtphost --value 127.0.0.1
+          php occ config:system:set mail_smtpport --value 2525 --type integer
+          php occ config:system:set mail_from_address --value cloud
+          php occ config:system:set mail_domain --value example.org
+          php occ user:setting admin settings email admin@example.org
+          php occ status
+
+      - name: Install the official guests 0.13.1
+        working-directory: ${{ runner.temp }}/owncloud
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/guests-0.13.1.tar.gz" \
+            https://github.com/owncloud/guests/releases/download/v0.13.1/guests.tar.gz
+          echo "$UPSTREAM_SHA256  $RUNNER_TEMP/guests-0.13.1.tar.gz" | sha256sum -c -
+          rm -rf apps/guests
+          tar -xzf "$RUNNER_TEMP/guests-0.13.1.tar.gz" -C apps
+          php occ app:enable guests
+          echo "guests: $(php occ config:app:get guests installed_version)"
+
+      # Wie eine Aktualisierung von Hand: Dateien tauschen, dann occ upgrade.
+      - name: Update to the backport 0.13.1.1
+        if: matrix.variante == 'backport'
+        working-directory: ${{ runner.temp }}/owncloud
+        run: |
+          set -euo pipefail
+          rm -rf apps/guests
+          mkdir apps/guests
+          for d in appinfo js l10n lib templates; do cp -R "$GITHUB_WORKSPACE/app/$d" apps/guests/; done
+          php occ upgrade --no-interaction
+          stand="$(php occ config:app:get guests installed_version)"
+          echo "guests: $stand"
+          [ "$stand" = "0.13.1.1" ]
+          [ "$(php occ config:app:get guests enabled)" = "yes" ]
+
+      - name: Second entry /oc-shib, mail sink and web server
+        working-directory: ${{ runner.temp }}/owncloud
+        run: |
+          set -euo pipefail
+          ln -s . oc-shib
+          python3 "$GITHUB_WORKSPACE/app/.github/oc10/smtp_sink.py" 2525 "$RUNNER_TEMP/mails" > "$RUNNER_TEMP/smtp.log" 2>&1 &
+          php -S 127.0.0.1:8099 -t . > "$RUNNER_TEMP/web.log" 2>&1 &
+          a=""; b=""
+          for i in $(seq 1 30); do
+            sleep 1
+            a="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/status.php" || true)"
+            b="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/oc-shib/status.php" || true)"
+            [ "$a" = "200" ] && [ "$b" = "200" ] && break
+          done
+          echo "status.php: $a, /oc-shib/status.php: $b"
+          [ "$a" = "200" ] && [ "$b" = "200" ]
+
+      - name: Invite a guest via /oc-shib and follow the mail
+        run: |
+          python3 app/.github/oc10/e2e.py --basis "$BASE" --variante "${{ matrix.variante }}" \
+            --mails "$RUNNER_TEMP/mails" --log "$RUNNER_TEMP/data/owncloud.log"
+
+      - name: Logs
+        if: always()
+        run: |
+          echo "--- owncloud.log ---"; tail -40 "$RUNNER_TEMP/data/owncloud.log" 2>/dev/null || true
+          echo "--- web.log ---"; tail -30 "$RUNNER_TEMP/web.log" 2>/dev/null || true
+          echo "--- Mails ---"; ls -la "$RUNNER_TEMP/mails" 2>/dev/null || true
