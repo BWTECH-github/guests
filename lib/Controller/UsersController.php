@@ -146,10 +146,12 @@ class UsersController extends Controller {
 			);
 		}
 
+		$exists = false;
 		if ($this->userManager->userExists($username)) {
 			$errorMessages['email'] = (string)$this->l10n->t(
 				'A username with that email already exists.'
 			);
+			$exists = true;
 		}
 
 		$users = $this->userManager->getByEmail($email);
@@ -157,15 +159,18 @@ class UsersController extends Controller {
 			$errorMessages['email'] = (string)$this->l10n->t(
 				'A username with that email already exists.'
 			);
+			$exists = true;
 		}
 
 		if (!empty($errorMessages)) {
-			return new DataResponse(
-				[
-					'errorMessages' => $errorMessages
-				],
-				Http::STATUS_UNPROCESSABLE_ENTITY
-			);
+			$data = ['errorMessages' => $errorMessages];
+			// Sprachunabhaengiges Kennzeichen: Der Freigabedialog teilt mit einem
+			// vorhandenen Konto einfach weiter. Am Meldungstext kann er das nicht
+			// erkennen - der kommt in der Sprache des Benutzers.
+			if ($exists) {
+				$data['errorCode'] = 'user_exists';
+			}
+			return new DataResponse($data, Http::STATUS_UNPROCESSABLE_ENTITY);
 		}
 
 		$currentUserObj = $this->currentUser->getUser();
