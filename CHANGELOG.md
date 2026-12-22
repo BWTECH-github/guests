@@ -7,6 +7,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.11] - 2026-12-22
+
+### Behoben
+
+- Teilen mit einem Gast, den es schon gibt, scheiterte in jeder Sprache außer Deutsch und Englisch: Der Freigabedialog zeigte „Ein Benutzername mit dieser E-Mail existiert bereits“ in der Sprache des Benutzers (etwa Spanisch) und legte keine Freigabe an. Mit neuen Gästen, über Gruppen und mit Konten ohne Gaststatus ging es. Ursache: Der Dialog erkannte am Wortlaut der Meldung, dass es das Konto schon gibt – und kannte nur den deutschen und den englischen. Der Server liefert jetzt ein sprachunabhängiges Kennzeichen (`errorCode: user_exists`), nach dem der Dialog entscheidet.
+
 ## [1.0.10] - 2026-12-16
 
 ### Behoben

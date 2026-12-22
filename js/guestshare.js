@@ -105,9 +105,18 @@
 					
 					// If error is "user already exists", proceed with sharing
 					// This allows sharing with existing guest users or regular users
-					if (response.errorMessages && response.errorMessages.email
-						&& (response.errorMessages.email.indexOf('already exists') !== -1
-							|| response.errorMessages.email.indexOf('existiert bereits') !== -1)) {
+					//
+					// Entschieden wird am Kennzeichen des Servers, nicht am
+					// Meldungstext: der kommt in der Sprache des Benutzers. Bisher
+					// wurde nur der englische und der deutsche Wortlaut erkannt - in
+					// jeder anderen Sprache endete das Teilen mit einem vorhandenen
+					// Gast in der Meldung "existiert bereits" statt in einer Freigabe.
+					// Der Wortlaut bleibt als zweiter Weg für ältere Server.
+					var exists = response.errorCode === 'user_exists'
+						|| !!(response.errorMessages && response.errorMessages.email
+							&& (response.errorMessages.email.indexOf('already exists') !== -1
+								|| response.errorMessages.email.indexOf('existiert bereits') !== -1));
+					if (exists) {
 						shareWithGuest();
 					} else {
 						// Other validation errors (invalid email, blocked domain, etc.)
